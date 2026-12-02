@@ -3,6 +3,10 @@ name: PyInstaller
 on:
   release:
     types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-installer:
@@ -11,8 +15,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        python-version: [3.9]
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        python-version: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            asset: mps-linux-x86_64
+          - os: macos-latest
+            asset: mps-macos-arm64
+          - os: macos-15-intel
+            asset: mps-macos-x86_64
+          - os: windows-latest
+            asset: mps-windows-x86_64.exe
     steps:
     - uses: actions/checkout@v7
     - name: Set up Python ${{ matrix.python-version }}
@@ -22,10 +35,32 @@ jobs:
     - name: pyinstaller
       run: |
         make installer
+    - name: Rename binary
+      shell: bash
+      run: |
+        mkdir -p release
+        if [ "$RUNNER_OS" == "Windows" ]; then
+          cp dist/mps.exe "release/${{ matrix.asset }}"
+        else
+          cp dist/mps "release/${{ matrix.asset }}"
+        fi
+    - name: Smoke test binary
+      shell: bash
+      run: |
+        chmod +x "release/${{ matrix.asset }}"
+        "release/${{ matrix.asset }}" --help
+        # Check that motion tracking (mps_motion) is bundled, and not only the
+        # placeholder command that is used when it is missing
+        "release/${{ matrix.asset }}" motion --help | grep -q -- "--algorithm"
     - name: Upload installer files
       uses: actions/upload-artifact@v7
       with:
-        name: mps-binary-${{ matrix.python-version }}-${{ matrix.os }}
-        path: dist/*
-      # Use always() to always run this step to publish test results when there are test failures
-      if: ${{ always() }}
+        name: ${{ matrix.asset }}
+        path: release/*
+    - name: Upload binary to release
+      if: github.event_name == 'release'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        gh release upload "${{ github.event.release.tag_name }}" "release/${{ matrix.asset }}" --clobber
