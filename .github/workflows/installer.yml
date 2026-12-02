@@ -33,6 +33,10 @@ jobs:
       with:
         python-version: ${{ matrix.python-version }}
     - name: pyinstaller
+      env:
+        # Recent versions of numba have no wheels for macOS on Intel. Use the
+        # latest version with a wheel instead of building LLVM from source.
+        PIP_ONLY_BINARY: numba,llvmlite
       run: |
         make installer
     - name: Rename binary
@@ -50,8 +54,10 @@ jobs:
         chmod +x "release/${{ matrix.asset }}"
         "release/${{ matrix.asset }}" --help
         # Check that motion tracking (mps_motion) is bundled, and not only the
-        # placeholder command that is used when it is missing
-        "release/${{ matrix.asset }}" motion --help | grep -q -- "--algorithm"
+        # placeholder command that is used when it is missing. The help text is
+        # styled on GitHub Actions, which splits "--algorithm" into two parts.
+        "release/${{ matrix.asset }}" motion --help > motion_help.txt
+        grep "algorithm" motion_help.txt
     - name: Upload installer files
       uses: actions/upload-artifact@v7
       with:
