@@ -10,6 +10,8 @@
 A library for reading and analyzing MPS data.
 The analysis scripts are heavily based on [ap_features](https://github.com/ComputationalPhysiology/ap_features) which is a package for computing features of action potential traces.
 
+<img width="800" height="500" alt="mps" src="https://github.com/user-attachments/assets/a46bce7c-e238-4c9a-a03e-b67809a3827f" />
+
 ## Installation
 
 To install the package you can simply di
